@@ -58,6 +58,123 @@ const FFmpegHandler = (function () {
     return loadPromise;
   }
 
+  // ── Fade helpers ──────────────────────────────────────────
+
+  function buildFadeFilters(fadeIn, fadeOut) {
+    const vParts = [];
+    const aParts = [];
+    if (fadeIn && fadeIn.duration > 0) {
+      const st = Math.max(0, fadeIn.startTime).toFixed(3);
+      vParts.push(`fade=t=in:st=${st}:d=${fadeIn.duration.toFixed(3)}`);
+      aParts.push(`afade=t=in:st=${st}:d=${fadeIn.duration.toFixed(3)}`);
+    }
+    if (fadeOut && fadeOut.duration > 0) {
+      const st = Math.max(0, fadeOut.startTime).toFixed(3);
+      vParts.push(`fade=t=out:st=${st}:d=${fadeOut.duration.toFixed(3)}`);
+      aParts.push(`afade=t=out:st=${st}:d=${fadeOut.duration.toFixed(3)}`);
+    }
+    return {
+      vf: vParts.length ? vParts.join(',') : null,
+      af: aParts.length ? aParts.join(',') : null,
+    };
+  }
+
+  function appendFadeToComplex(parts, fadeIn, fadeOut, vLabel, aLabel) {
+    let v = vLabel, a = aLabel, n = 0;
+    if (fadeIn && fadeIn.duration > 0) {
+      n++;
+      const st = Math.max(0, fadeIn.startTime).toFixed(3);
+      const d = fadeIn.duration.toFixed(3);
+      parts.push(`[${v}]fade=t=in:st=${st}:d=${d}[fv${n}]`);
+      parts.push(`[${a}]afade=t=in:st=${st}:d=${d}[fa${n}]`);
+      v = `fv${n}`; a = `fa${n}`;
+    }
+    if (fadeOut && fadeOut.duration > 0) {
+      n++;
+      const st = Math.max(0, fadeOut.startTime).toFixed(3);
+      const d = fadeOut.duration.toFixed(3);
+      parts.push(`[${v}]fade=t=out:st=${st}:d=${d}[fv${n}]`);
+      parts.push(`[${a}]afade=t=out:st=${st}:d=${d}[fa${n}]`);
+      v = `fv${n}`; a = `fa${n}`;
+    }
+    return { vLabel: v, aLabel: a };
+  }
+
+  function buildClipArgs(inTime, duration, toPortrait, fadeIn, fadeOut) {
+    const { vf: fadeVf, af: fadeAf } = buildFadeFilters(fadeIn, fadeOut);
+    const args = ['-ss', String(inTime), '-i', 'input.mp4', '-t', String(duration)];
+
+    if (toPortrait) {
+      const overlayLabel = fadeVf ? '[vmid]' : '[v]';
+      let fc =
+        '[0:v]scale=1080:1920:force_original_aspect_ratio=increase,' +
+        'crop=1080:1920,boxblur=20:2[bg];' +
+        '[0:v]scale=1080:1920:force_original_aspect_ratio=decrease[fg];' +
+        `[bg][fg]overlay=(W-w)/2:(H-h)/2${overlayLabel}`;
+      if (fadeVf) fc += `;[vmid]${fadeVf}[v]`;
+      args.push('-filter_complex', fc, '-map', '[v]', '-map', '0:a?');
+      if (fadeAf) args.push('-af', fadeAf);
+    } else {
+      args.push('-map', '0:v', '-map', '0:a?');
+      if (fadeVf) args.push('-vf', fadeVf);
+      if (fadeAf) args.push('-af', fadeAf);
+    }
+
+    args.push('-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '23',
+      '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', 'output.mp4');
+    return args;
+  }
+
+  function buildDeleteArgs(inTime, outTime, fadeIn, fadeOut) {
+    const inT = inTime.toFixed(3);
+    const outT = outTime.toFixed(3);
+    const parts = [
+      `[0:v]trim=end=${inT},setpts=PTS-STARTPTS[delv1]`,
+      `[0:v]trim=start=${outT},setpts=PTS-STARTPTS[delv2]`,
+      `[delv1][delv2]concat=n=2:v=1:a=0[delvc]`,
+      `[0:a]atrim=end=${inT},asetpts=PTS-STARTPTS[dela1]`,
+      `[0:a]atrim=start=${outT},asetpts=PTS-STARTPTS[dela2]`,
+      `[dela1][dela2]concat=n=2:v=0:a=1[delac]`,
+    ];
+    const { vLabel, aLabel } = appendFadeToComplex(parts, fadeIn, fadeOut, 'delvc', 'delac');
+    return [
+      '-i', 'input.mp4',
+      '-filter_complex', parts.join(';'),
+      '-map', `[${vLabel}]`, '-map', `[${aLabel}]`,
+      '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '23',
+      '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', 'output.mp4',
+    ];
+  }
+
+  function buildInsertArgs(clipInTime, clipOutTime, insertSegment, fadeIn, fadeOut) {
+    const cIn = clipInTime.toFixed(3);
+    const cOut = clipOutTime.toFixed(3);
+    const sIn = insertSegment.inTime.toFixed(3);
+    const sOut = insertSegment.outTime.toFixed(3);
+    const position = insertSegment.position || 'after';
+    const parts = [
+      `[0:v]trim=start=${cIn}:end=${cOut},setpts=PTS-STARTPTS[clipv]`,
+      `[0:a]atrim=start=${cIn}:end=${cOut},asetpts=PTS-STARTPTS[clipa]`,
+      `[0:v]trim=start=${sIn}:end=${sOut},setpts=PTS-STARTPTS[storev]`,
+      `[0:a]atrim=start=${sIn}:end=${sOut},asetpts=PTS-STARTPTS[storea]`,
+    ];
+    if (position === 'before') {
+      parts.push(`[storev][clipv]concat=n=2:v=1:a=0[cv]`);
+      parts.push(`[storea][clipa]concat=n=2:v=0:a=1[ca]`);
+    } else {
+      parts.push(`[clipv][storev]concat=n=2:v=1:a=0[cv]`);
+      parts.push(`[clipa][storea]concat=n=2:v=0:a=1[ca]`);
+    }
+    const { vLabel, aLabel } = appendFadeToComplex(parts, fadeIn, fadeOut, 'cv', 'ca');
+    return [
+      '-i', 'input.mp4',
+      '-filter_complex', parts.join(';'),
+      '-map', `[${vLabel}]`, '-map', `[${aLabel}]`,
+      '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '23',
+      '-c:a', 'aac', '-b:a', '128k', '-movflags', '+faststart', 'output.mp4',
+    ];
+  }
+
   // ── Drawtext helpers ──────────────────────────────────────
 
   function escapeDrawtext(text) {
@@ -104,37 +221,48 @@ const FFmpegHandler = (function () {
   }
 
   // ── Process clip (Phase 2) ────────────────────────────────
+  /**
+   * @param {object}  opts
+   * @param {File}    opts.file
+   * @param {number}  opts.inTime
+   * @param {number}  opts.duration
+   * @param {boolean} opts.toPortrait
+   * @param {function}opts.onStatus
+   * @param {string}  [opts.mode='clip']        'clip' | 'delete'
+   * @param {object}  [opts.insertSegment=null] {inTime,outTime,position:'before'|'after'}
+   * @param {object}  [opts.fadeIn=null]        {startTime,duration} — output-relative seconds
+   * @param {object}  [opts.fadeOut=null]       {startTime,duration} — output-relative seconds
+   */
   async function processClip(opts) {
-    const { file, inTime, duration, toPortrait, onStatus } = opts;
+    const {
+      file, inTime, duration, toPortrait, onStatus,
+      mode = 'clip',
+      insertSegment = null,
+      fadeIn = null,
+      fadeOut = null,
+    } = opts;
+
+    const outTime = inTime + duration;
 
     await load(onStatus);
-
     onProgressCallback = function (pct) { onStatus(`Processing video: ${pct}%`, pct); };
 
     onStatus('Reading video file…', null);
     await ffmpeg.writeFile('input.mp4', await fetchFile(file));
 
-    const args = ['-ss', String(inTime), '-i', 'input.mp4', '-t', String(duration)];
+    let args;
+    let suffix;
 
-    if (toPortrait) {
-      args.push(
-        '-filter_complex',
-        '[0:v]scale=1080:1920:force_original_aspect_ratio=increase,' +
-          'crop=1080:1920,boxblur=20:2[bg];' +
-          '[0:v]scale=1080:1920:force_original_aspect_ratio=decrease[fg];' +
-          '[bg][fg]overlay=(W-w)/2:(H-h)/2[v]',
-        '-map', '[v]', '-map', '0:a?'
-      );
+    if (mode === 'delete') {
+      args   = buildDeleteArgs(inTime, outTime, fadeIn, fadeOut);
+      suffix = '_deleted';
+    } else if (insertSegment) {
+      args   = buildInsertArgs(inTime, outTime, insertSegment, fadeIn, fadeOut);
+      suffix = '_inserted';
     } else {
-      args.push('-map', '0:v', '-map', '0:a?');
+      args   = buildClipArgs(inTime, duration, toPortrait, fadeIn, fadeOut);
+      suffix = toPortrait ? '_portrait' : '_clip';
     }
-
-    args.push(
-      '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '23',
-      '-c:a', 'aac', '-b:a', '128k',
-      '-movflags', '+faststart',
-      'output.mp4'
-    );
 
     onStatus('Processing… this may take a minute.', 0);
     await ffmpeg.exec(args);
@@ -148,7 +276,7 @@ const FFmpegHandler = (function () {
 
     const blob     = new Blob([data.buffer], { type: 'video/mp4' });
     const baseName = file.name.replace(/\.[^.]+$/, '');
-    return { url: URL.createObjectURL(blob), filename: `${baseName}${toPortrait ? '_portrait' : '_clip'}.mp4` };
+    return { url: URL.createObjectURL(blob), filename: `${baseName}${suffix}.mp4` };
   }
 
   // ── Finalise (Phase 4) ────────────────────────────────────

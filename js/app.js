@@ -27,8 +27,28 @@
   const clipDurationDisplay = document.getElementById('clip-duration-display');
   const btnConfirmClip      = document.getElementById('btn-confirm-clip');
 
+  // ── DOM refs — Segment operations ────────────────────────
+  const btnDeleteSegment        = document.getElementById('btn-delete-segment');
+  const btnStoreSegment         = document.getElementById('btn-store-segment');
+  const storedSegmentsCt        = document.getElementById('stored-segments-container');
+  const storedSegmentsList      = document.getElementById('stored-segments-list');
+
   // ── DOM refs — Phase 2 ────────────────────────────────────
-  const processSection     = document.getElementById('process-section');
+  const processSection      = document.getElementById('process-section');
+  const clipOperationInfo   = document.getElementById('clip-operation-info');
+  const insertSegFieldset   = document.getElementById('insert-segment-fieldset');
+  const insertSegSelect     = document.getElementById('insert-segment-select');
+  const insertPosOptions    = document.getElementById('insert-position-options');
+  const fadeInCheck         = document.getElementById('fade-in-check');
+  const fadeInOptions       = document.getElementById('fade-in-options');
+  const fadeInTimeSrc       = document.getElementById('fade-in-time-source');
+  const fadeInCustom        = document.getElementById('fade-in-custom-time');
+  const fadeInDurInput      = document.getElementById('fade-in-duration');
+  const fadeOutCheck        = document.getElementById('fade-out-check');
+  const fadeOutOptions      = document.getElementById('fade-out-options');
+  const fadeOutEndSrc       = document.getElementById('fade-out-end-source');
+  const fadeOutCustom       = document.getElementById('fade-out-custom-time');
+  const fadeOutDurInput     = document.getElementById('fade-out-duration');
   const clipSummaryEl      = document.getElementById('clip-summary');
   const convertPortrait    = document.getElementById('convert-portrait');
   const btnProcessClip     = document.getElementById('btn-process-clip');
@@ -112,6 +132,9 @@
   let currentClipUrl      = null;
   let currentClipFilename = null;
   let transcriptSegments  = [];
+  let storedSegments      = [];
+  let storedSegCounter    = 0;
+  let clipMode            = 'clip'; // 'clip' | 'delete'
   // Phase 4
   let mediaRecorder       = null;
   let audioChunks         = [];
@@ -302,11 +325,21 @@
       markers.clear();
       selectedMarkerId = null; inPoint = null; outPoint = null;
       currentClipUrl = null; currentClipFilename = null; transcriptSegments = [];
+      storedSegments = []; storedSegCounter = 0; clipMode = 'clip';
       renderMarkerList();
       inPointDisplay.value = ''; outPointDisplay.value = '';
       clipDurationDisplay.textContent = '';
-      clipRangeFieldset.hidden = true; btnConfirmClip.hidden = true;
+      clipRangeFieldset.hidden = true;
+      btnConfirmClip.hidden = true; btnDeleteSegment.hidden = true; btnStoreSegment.hidden = true;
+      storedSegmentsCt.hidden = true; storedSegmentsList.innerHTML = '';
       processSection.hidden = true; transcribeSection.hidden = true; finaliseSection.hidden = true;
+      clipOperationInfo.textContent = '';
+      insertSegFieldset.hidden = true;
+      insertSegSelect.innerHTML = '<option value="">— None (process clip only) —</option>';
+      insertPosOptions.hidden = true;
+      fadeInCheck.checked = false; fadeInOptions.hidden = true;
+      fadeOutCheck.checked = false; fadeOutOptions.hidden = true;
+      fadeInCustom.value = ''; fadeOutCustom.value = '';
       // Reset navigation guide
       navguideProgressCt.hidden = true; navguideResults.hidden = true;
       navguideList.innerHTML = ''; navguideStatus.textContent = '';
@@ -364,6 +397,8 @@
       case 'm': case 'M': if (!isTyping) { e.preventDefault(); if (!playbackSection.hidden) dropMarker(); } break;
       case 'i': case 'I': if (!isTyping) { e.preventDefault(); setInPoint(); } break;
       case 'o': case 'O': if (!isTyping) { e.preventDefault(); setOutPoint(); } break;
+      case 'd': case 'D': if (!isTyping && !btnDeleteSegment.hidden) { e.preventDefault(); btnDeleteSegment.click(); } break;
+      case 's': case 'S': if (!isTyping && !btnStoreSegment.hidden) { e.preventDefault(); btnStoreSegment.click(); } break;
     }
   });
 
@@ -445,23 +480,144 @@
   }
 
   function updateClipDuration() {
-    if (!inPoint || !outPoint) { clipDurationDisplay.textContent = ''; btnConfirmClip.hidden = true; return; }
-    if (inPoint.time >= outPoint.time) { clipDurationDisplay.textContent = 'Warning: in point must be before out point.'; btnConfirmClip.hidden = true; return; }
+    if (!inPoint || !outPoint) {
+      clipDurationDisplay.textContent = '';
+      btnConfirmClip.hidden = true; btnDeleteSegment.hidden = true; btnStoreSegment.hidden = true;
+      return;
+    }
+    if (inPoint.time >= outPoint.time) {
+      clipDurationDisplay.textContent = 'Warning: in point must be before out point.';
+      btnConfirmClip.hidden = true; btnDeleteSegment.hidden = true; btnStoreSegment.hidden = true;
+      return;
+    }
     const dur = outPoint.time - inPoint.time;
-    clipDurationDisplay.textContent = `Clip duration: ${formatTime(dur)} (${inPoint.label} → ${outPoint.label})`;
-    btnConfirmClip.hidden = false;
+    clipDurationDisplay.textContent = `Range: ${formatTime(dur)} (${inPoint.label} → ${outPoint.label})`;
+    btnConfirmClip.hidden = false; btnDeleteSegment.hidden = false; btnStoreSegment.hidden = false;
+  }
+
+  function updateFadeDropdowns() {
+    if (!inPoint || !outPoint) return;
+    const inT = inPoint.time;
+    const outT = outPoint.time;
+    const clipDur = outT - inT;
+    const outputDur = clipMode === 'delete'
+      ? inT + Math.max(0, videoPlayer.duration - outT)
+      : clipDur;
+
+    fadeInTimeSrc.innerHTML = '<option value="cr:0">Start of output (0 seconds)</option>';
+    fadeOutEndSrc.innerHTML = `<option value="end">End of output (${formatTime(outputDur)})</option>`;
+
+    markers.getAll().forEach(function (m) {
+      let relTime;
+      if (clipMode === 'delete') {
+        if (m.time < inT)       relTime = m.time;
+        else if (m.time > outT) relTime = m.time - (outT - inT);
+        else                    return; // inside deleted range
+      } else {
+        relTime = m.time - inT;
+        if (relTime < 0 || relTime > clipDur) return;
+      }
+      const o1 = document.createElement('option');
+      o1.value = `cr:${relTime.toFixed(3)}`;
+      o1.textContent = `${m.label} → output ${formatTime(relTime)}`;
+      fadeInTimeSrc.appendChild(o1);
+      const o2 = document.createElement('option');
+      o2.value = `cr:${relTime.toFixed(3)}`;
+      o2.textContent = `${m.label} → output ${formatTime(relTime)}`;
+      fadeOutEndSrc.appendChild(o2);
+    });
+  }
+
+  function renderStoredSegments() {
+    storedSegmentsList.innerHTML = '';
+    if (storedSegments.length === 0) { storedSegmentsCt.hidden = true; return; }
+    storedSegmentsCt.hidden = false;
+    storedSegments.forEach(function (seg) {
+      const li = document.createElement('li');
+      li.className = 'stored-segment-item';
+      const info = document.createElement('span');
+      info.className = 'stored-segment-label';
+      info.textContent = `${seg.label}: ${formatTime(seg.inTime)} – ${formatTime(seg.outTime)} (${formatTime(seg.outTime - seg.inTime)})`;
+      const delBtn = document.createElement('button');
+      delBtn.className = 'marker-delete-btn';
+      delBtn.textContent = '×';
+      delBtn.setAttribute('aria-label', `Remove stored segment: ${seg.label}`);
+      delBtn.addEventListener('click', function () {
+        storedSegments = storedSegments.filter(function (s) { return s.id !== seg.id; });
+        renderStoredSegments(); updateInsertDropdown();
+        announce(markerStatus, `Removed stored segment "${seg.label}".`);
+      });
+      li.appendChild(info); li.appendChild(delBtn);
+      storedSegmentsList.appendChild(li);
+    });
+  }
+
+  function updateInsertDropdown() {
+    insertSegSelect.innerHTML = '<option value="">— None (process clip only) —</option>';
+    storedSegments.forEach(function (seg) {
+      const opt = document.createElement('option');
+      opt.value = seg.id;
+      opt.textContent = `${seg.label} (${formatTime(seg.inTime)} – ${formatTime(seg.outTime)})`;
+      insertSegSelect.appendChild(opt);
+    });
+    insertSegFieldset.hidden = storedSegments.length === 0;
+    if (!insertSegSelect.value) insertPosOptions.hidden = true;
   }
 
   btnConfirmClip.addEventListener('click', function () {
     if (!inPoint || !outPoint || inPoint.time >= outPoint.time) return;
+    clipMode = 'clip';
     const dur = outPoint.time - inPoint.time;
     clipSummaryEl.textContent = `Clip: ${formatTime(inPoint.time)} to ${formatTime(outPoint.time)}, duration ${formatTime(dur)}.`;
+    clipOperationInfo.textContent = '';
     processSection.hidden = false;
     downloadContainer.hidden = true; progressContainer.hidden = true;
     setProgress(progressFill, progressBar, 0);
+    updateInsertDropdown(); updateFadeDropdowns();
     announce(processStatus, 'Clip confirmed. Choose your options and press Process Clip.');
     announce(stepAnnounce, 'Step 3: Process Clip is now available.');
     btnProcessClip.focus();
+  });
+
+  btnDeleteSegment.addEventListener('click', function () {
+    if (!inPoint || !outPoint || inPoint.time >= outPoint.time) return;
+    clipMode = 'delete';
+    const dur = outPoint.time - inPoint.time;
+    clipSummaryEl.textContent = `Delete: ${formatTime(inPoint.time)} – ${formatTime(outPoint.time)} (${formatTime(dur)}). The video before and after this range will be joined.`;
+    clipOperationInfo.textContent = 'Operation: Delete segment — press Process Clip to remove it.';
+    processSection.hidden = false;
+    downloadContainer.hidden = true; progressContainer.hidden = true;
+    setProgress(progressFill, progressBar, 0);
+    updateInsertDropdown(); updateFadeDropdowns();
+    announce(processStatus, 'Delete operation ready. Press Process Clip to remove the segment.');
+    announce(stepAnnounce, 'Step 3: Process is now available.');
+    btnProcessClip.focus();
+  });
+
+  btnStoreSegment.addEventListener('click', function () {
+    if (!inPoint || !outPoint || inPoint.time >= outPoint.time) return;
+    storedSegCounter++;
+    const seg = {
+      id: `seg-${storedSegCounter}`,
+      label: `${inPoint.label} → ${outPoint.label}`,
+      inTime: inPoint.time,
+      outTime: outPoint.time,
+    };
+    storedSegments.push(seg);
+    renderStoredSegments(); updateInsertDropdown();
+    announce(markerStatus, `Stored: "${seg.label}" (${formatTime(seg.inTime)} – ${formatTime(seg.outTime)}). Select it in Step 3 to insert it into another clip.`);
+  });
+
+  insertSegSelect.addEventListener('change', function () {
+    insertPosOptions.hidden = !this.value;
+  });
+
+  fadeInCheck.addEventListener('change', function () {
+    fadeInOptions.hidden = !this.checked;
+  });
+
+  fadeOutCheck.addEventListener('change', function () {
+    fadeOutOptions.hidden = !this.checked;
   });
 
   markerList.addEventListener('keydown', function (e) {
@@ -484,6 +640,51 @@
   btnProcessClip.addEventListener('click', async function () {
     if (!currentVideoFile || !inPoint || !outPoint) return;
 
+    // Gather fade options
+    let fadeInOpt = null;
+    let fadeOutOpt = null;
+    const clipDur = outPoint.time - inPoint.time;
+    const outputDur = clipMode === 'delete'
+      ? inPoint.time + Math.max(0, videoPlayer.duration - outPoint.time)
+      : clipDur;
+
+    if (fadeInCheck.checked) {
+      const custom = fadeInCustom.value.trim();
+      let startTime;
+      if (custom !== '') {
+        startTime = parseFloat(custom) || 0;
+      } else {
+        const src = fadeInTimeSrc.value;
+        startTime = src.startsWith('cr:') ? parseFloat(src.slice(3)) : 0;
+      }
+      const dur = parseFloat(fadeInDurInput.value) || 1;
+      fadeInOpt = { startTime: Math.max(0, startTime), duration: dur };
+    }
+
+    if (fadeOutCheck.checked) {
+      const custom = fadeOutCustom.value.trim();
+      let endTime;
+      if (custom !== '') {
+        endTime = parseFloat(custom) || outputDur;
+      } else {
+        const src = fadeOutEndSrc.value;
+        endTime = (src === 'end') ? outputDur : (src.startsWith('cr:') ? parseFloat(src.slice(3)) : outputDur);
+      }
+      const dur = parseFloat(fadeOutDurInput.value) || 1;
+      fadeOutOpt = { startTime: Math.max(0, endTime - dur), duration: dur };
+    }
+
+    // Gather insert segment option
+    let insertSegment = null;
+    const insertId = insertSegSelect.value;
+    if (insertId) {
+      const seg = storedSegments.find(function (s) { return s.id === insertId; });
+      if (seg) {
+        const posEl = document.querySelector('input[name="insert-pos"]:checked');
+        insertSegment = { inTime: seg.inTime, outTime: seg.outTime, position: posEl ? posEl.value : 'after' };
+      }
+    }
+
     btnProcessClip.disabled = true;
     progressContainer.hidden = false; downloadContainer.hidden = true;
     transcribeSection.hidden = true; finaliseSection.hidden = true;
@@ -495,6 +696,11 @@
         duration: outPoint.time - inPoint.time,
         toPortrait: convertPortrait.checked,
         onStatus: function (msg, pct) { announce(processStatus, msg); if (typeof pct === 'number') setProgress(progressFill, progressBar, pct); },
+        mode: clipMode,
+        insertSegment,
+        fadeIn: fadeInOpt,
+        fadeOut: fadeOutOpt,
+        videoDuration: videoPlayer.duration,
       });
 
       currentClipUrl = result.url; currentClipFilename = result.filename;

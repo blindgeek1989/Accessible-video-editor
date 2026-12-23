@@ -876,6 +876,54 @@ audio {
 }
 
 /* ============================================================
+   Clip Actions Group
+   ============================================================ */
+.clip-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacing-sm);
+  margin-top: var(--spacing-md);
+}
+
+/* ============================================================
+   Stored Segments
+   ============================================================ */
+#stored-segments-container {
+  margin-top: var(--spacing-md);
+  padding: var(--spacing-md);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background-color: var(--color-bg);
+}
+
+#stored-segments-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-top: var(--spacing-sm);
+}
+
+.stored-segment-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-sm);
+  padding: 0.5rem 0.75rem;
+  background-color: var(--color-surface-raised);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  font-size: 0.9rem;
+}
+
+.stored-segment-label {
+  flex-grow: 1;
+  font-family: monospace;
+  font-size: 0.85rem;
+  color: var(--color-text);
+}
+
+/* ============================================================
    Hidden utility
    ============================================================ */
 [hidden] {

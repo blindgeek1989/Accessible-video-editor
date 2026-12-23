@@ -178,6 +178,8 @@
           <li><kbd>M</kbd> — Drop a marker at the current playback time</li>
           <li><kbd>I</kbd> — Set In point from the currently selected marker</li>
           <li><kbd>O</kbd> — Set Out point from the currently selected marker</li>
+          <li><kbd>D</kbd> — Delete this segment (when both In and Out points are set)</li>
+          <li><kbd>S</kbd> — Store this segment for later (when both In and Out points are set)</li>
         </ul>
         <h4>Marker list (when focus is inside the list)</h4>
         <ul>
@@ -233,8 +235,18 @@
           <p id="out-hint" class="hint">Select a marker in the list above, then press O to set it as your out point.</p>
         </div>
         <div id="clip-duration-display" role="status" aria-live="polite" aria-atomic="true" class="status-message"></div>
-        <button id="btn-confirm-clip" hidden>Confirm Clip Selection</button>
+        <div class="clip-actions" role="group" aria-label="Clip range operations">
+          <button id="btn-confirm-clip" hidden>Confirm Clip (keep this range)</button>
+          <button id="btn-delete-segment" class="secondary" hidden>Delete This Segment</button>
+          <button id="btn-store-segment" class="secondary" hidden>Store Segment for Later</button>
+        </div>
       </fieldset>
+
+      <div id="stored-segments-container" hidden>
+        <h3 id="stored-segments-heading">Stored Segments</h3>
+        <p class="hint">Stored segments can be inserted before or after a clip when processing. Use the insert option in Step 3.</p>
+        <ul id="stored-segments-list" role="list" aria-labelledby="stored-segments-heading"></ul>
+      </div>
 
     </section>
 
@@ -243,6 +255,78 @@
       <h2 id="process-heading">Step 3: Process Clip</h2>
 
       <p id="clip-summary" class="status-message"></p>
+      <div id="clip-operation-info" role="status" aria-live="polite" aria-atomic="true" class="status-message"></div>
+
+      <fieldset id="insert-segment-fieldset" hidden>
+        <legend>Insert Stored Segment</legend>
+        <div class="field-group">
+          <label for="insert-segment-select">Segment to insert:</label>
+          <select id="insert-segment-select">
+            <option value="">— None (process clip only) —</option>
+          </select>
+        </div>
+        <div id="insert-position-options" hidden>
+          <p class="field-label" id="insert-pos-heading">Insert position:</p>
+          <label class="radio-label">
+            <input type="radio" name="insert-pos" id="insert-pos-before" value="before" checked />
+            Before this clip
+          </label>
+          <label class="radio-label">
+            <input type="radio" name="insert-pos" id="insert-pos-after" value="after" />
+            After this clip
+          </label>
+        </div>
+      </fieldset>
+
+      <fieldset id="fade-fieldset">
+        <legend>Fade Effects (optional)</legend>
+
+        <label class="checkbox-label">
+          <input type="checkbox" id="fade-in-check" aria-controls="fade-in-options" />
+          Apply fade-in
+        </label>
+        <div id="fade-in-options" class="sub-options" hidden>
+          <div class="field-group">
+            <label for="fade-in-time-source">Fade-in start time:</label>
+            <select id="fade-in-time-source">
+              <option value="cr:0">Start of output (0 seconds)</option>
+            </select>
+            <p class="hint">The fade begins at this time in the output video. Confirm your In/Out points first to see markers here.</p>
+          </div>
+          <div class="field-group">
+            <label for="fade-in-custom-time">Or enter time manually (seconds):</label>
+            <input type="number" id="fade-in-custom-time" min="0" step="0.1" placeholder="e.g. 0.0" class="input-narrow" aria-describedby="fadein-custom-hint" />
+            <p id="fadein-custom-hint" class="hint">Overrides the dropdown above if filled in.</p>
+          </div>
+          <div class="field-group">
+            <label for="fade-in-duration">Duration (seconds):</label>
+            <input type="number" id="fade-in-duration" value="1" min="0.1" max="30" step="0.1" class="input-narrow" />
+          </div>
+        </div>
+
+        <label class="checkbox-label" style="margin-top: 0.75rem;">
+          <input type="checkbox" id="fade-out-check" aria-controls="fade-out-options" />
+          Apply fade-out
+        </label>
+        <div id="fade-out-options" class="sub-options" hidden>
+          <div class="field-group">
+            <label for="fade-out-end-source">Fade-out ends at:</label>
+            <select id="fade-out-end-source">
+              <option value="end">End of output</option>
+            </select>
+            <p class="hint">The fade ends at this time. The fade starts (duration) seconds before it.</p>
+          </div>
+          <div class="field-group">
+            <label for="fade-out-custom-time">Or enter end time manually (seconds):</label>
+            <input type="number" id="fade-out-custom-time" min="0" step="0.1" placeholder="e.g. 10.0" class="input-narrow" aria-describedby="fadeout-custom-hint" />
+            <p id="fadeout-custom-hint" class="hint">Overrides the dropdown above if filled in.</p>
+          </div>
+          <div class="field-group">
+            <label for="fade-out-duration">Duration (seconds):</label>
+            <input type="number" id="fade-out-duration" value="1" min="0.1" max="30" step="0.1" class="input-narrow" />
+          </div>
+        </div>
+      </fieldset>
 
       <div class="field-group">
         <label class="checkbox-label">
