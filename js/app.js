@@ -491,7 +491,7 @@
       return;
     }
     const dur = outPoint.time - inPoint.time;
-    clipDurationDisplay.textContent = `Range: ${formatTime(dur)} (${inPoint.label} → ${outPoint.label})`;
+    clipDurationDisplay.textContent = `Range: ${formatTime(dur)}, ${inPoint.label} to ${outPoint.label}`;
     btnConfirmClip.hidden = false; btnDeleteSegment.hidden = false; btnStoreSegment.hidden = false;
   }
 
@@ -519,11 +519,11 @@
       }
       const o1 = document.createElement('option');
       o1.value = `cr:${relTime.toFixed(3)}`;
-      o1.textContent = `${m.label} → output ${formatTime(relTime)}`;
+      o1.textContent = `${m.label} at output ${formatTime(relTime)}`;
       fadeInTimeSrc.appendChild(o1);
       const o2 = document.createElement('option');
       o2.value = `cr:${relTime.toFixed(3)}`;
-      o2.textContent = `${m.label} → output ${formatTime(relTime)}`;
+      o2.textContent = `${m.label} at output ${formatTime(relTime)}`;
       fadeOutEndSrc.appendChild(o2);
     });
   }
@@ -537,7 +537,7 @@
       li.className = 'stored-segment-item';
       const info = document.createElement('span');
       info.className = 'stored-segment-label';
-      info.textContent = `${seg.label}: ${formatTime(seg.inTime)} – ${formatTime(seg.outTime)} (${formatTime(seg.outTime - seg.inTime)})`;
+      info.textContent = `${seg.label}: ${formatTime(seg.inTime)} to ${formatTime(seg.outTime)}, duration ${formatTime(seg.outTime - seg.inTime)}`;
       const delBtn = document.createElement('button');
       delBtn.className = 'marker-delete-btn';
       delBtn.textContent = '×';
@@ -545,7 +545,7 @@
       delBtn.addEventListener('click', function () {
         storedSegments = storedSegments.filter(function (s) { return s.id !== seg.id; });
         renderStoredSegments(); updateInsertDropdown();
-        announce(markerStatus, `Removed stored segment "${seg.label}".`);
+        announce(markerStatus, `Removed stored segment.`);
       });
       li.appendChild(info); li.appendChild(delBtn);
       storedSegmentsList.appendChild(li);
@@ -583,7 +583,7 @@
     if (!inPoint || !outPoint || inPoint.time >= outPoint.time) return;
     clipMode = 'delete';
     const dur = outPoint.time - inPoint.time;
-    clipSummaryEl.textContent = `Delete: ${formatTime(inPoint.time)} – ${formatTime(outPoint.time)} (${formatTime(dur)}). The video before and after this range will be joined.`;
+    clipSummaryEl.textContent = `Removing ${formatTime(inPoint.time)} to ${formatTime(outPoint.time)}, duration ${formatTime(dur)}. Parts before and after will be joined.`;
     clipOperationInfo.textContent = 'Operation: Delete segment — press Process Clip to remove it.';
     processSection.hidden = false;
     downloadContainer.hidden = true; progressContainer.hidden = true;
@@ -599,13 +599,13 @@
     storedSegCounter++;
     const seg = {
       id: `seg-${storedSegCounter}`,
-      label: `${inPoint.label} → ${outPoint.label}`,
+      label: `${inPoint.label} to ${outPoint.label}`,
       inTime: inPoint.time,
       outTime: outPoint.time,
     };
     storedSegments.push(seg);
     renderStoredSegments(); updateInsertDropdown();
-    announce(markerStatus, `Stored: "${seg.label}" (${formatTime(seg.inTime)} – ${formatTime(seg.outTime)}). Select it in Step 3 to insert it into another clip.`);
+    announce(markerStatus, `Stored segment: ${formatTime(seg.inTime)} to ${formatTime(seg.outTime)}. Select it in Step 3 to insert it into another clip.`);
   });
 
   insertSegSelect.addEventListener('change', function () {

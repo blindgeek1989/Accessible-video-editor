@@ -127,6 +127,36 @@
     <section aria-labelledby="playback-heading" id="playback-section" hidden>
       <h2 id="playback-heading">Step 2: Play and Mark Key Moments</h2>
 
+      <!-- Keyboard reference — outside the application region so it is readable in browse mode -->
+      <details id="keyboard-help">
+        <summary>Keyboard Shortcuts</summary>
+        <p class="hint">These shortcuts are active while focus is anywhere inside the editor controls below. Screen reader users: Tab into the editor — your screen reader will pass all keys directly to the application.</p>
+        <h4>Playback</h4>
+        <ul>
+          <li><kbd>Space</kbd> — Play / Pause</li>
+          <li><kbd>Left Arrow</kbd> — Skip back 5 seconds</li>
+          <li><kbd>Right Arrow</kbd> — Skip forward 5 seconds</li>
+          <li><kbd>Up Arrow</kbd> — Volume up</li>
+          <li><kbd>Down Arrow</kbd> — Volume down</li>
+          <li><kbd>M</kbd> — Drop a marker at the current playback time</li>
+          <li><kbd>I</kbd> — Set In point from the currently selected marker</li>
+          <li><kbd>O</kbd> — Set Out point from the currently selected marker</li>
+          <li><kbd>D</kbd> — Delete this segment (when both In and Out points are set)</li>
+          <li><kbd>S</kbd> — Store this segment for later (when both In and Out points are set)</li>
+        </ul>
+        <h4>Marker list (when focus is inside the list)</h4>
+        <ul>
+          <li><kbd>Up / Down Arrow</kbd> — Move between markers</li>
+          <li><kbd>Enter</kbd> or <kbd>Space</kbd> — Select marker and jump to its time</li>
+          <li><kbd>Delete</kbd> or <kbd>Backspace</kbd> — Delete the focused marker</li>
+          <li><kbd>Home</kbd> / <kbd>End</kbd> — Jump to first / last marker</li>
+          <li><kbd>I</kbd> / <kbd>O</kbd> — Set In / Out point from the focused marker</li>
+        </ul>
+      </details>
+
+      <!-- role="application" tells screen readers to pass all keystrokes to the app while focus is here -->
+      <div id="editor-controls" role="application" aria-label="Video editor controls — Tab between controls. Shortcuts active here: Space play/pause, arrow keys seek and volume, M add marker, I set in point, O set out point, D delete segment, S store segment.">
+
       <div class="video-container" aria-hidden="true">
         <video id="video-player" preload="metadata" tabindex="-1">
           <p>Your browser does not support the video element.</p>
@@ -165,32 +195,6 @@
         />
       </div>
 
-      <!-- Keyboard reference -->
-      <details id="keyboard-help">
-        <summary>Keyboard Shortcuts</summary>
-        <h4>Playback (works when focus is not inside a text field)</h4>
-        <ul>
-          <li><kbd>Space</kbd> — Play / Pause</li>
-          <li><kbd>Left Arrow</kbd> — Skip back 5 seconds</li>
-          <li><kbd>Right Arrow</kbd> — Skip forward 5 seconds</li>
-          <li><kbd>Up Arrow</kbd> — Volume up</li>
-          <li><kbd>Down Arrow</kbd> — Volume down</li>
-          <li><kbd>M</kbd> — Drop a marker at the current playback time</li>
-          <li><kbd>I</kbd> — Set In point from the currently selected marker</li>
-          <li><kbd>O</kbd> — Set Out point from the currently selected marker</li>
-          <li><kbd>D</kbd> — Delete this segment (when both In and Out points are set)</li>
-          <li><kbd>S</kbd> — Store this segment for later (when both In and Out points are set)</li>
-        </ul>
-        <h4>Marker list (when focus is inside the list)</h4>
-        <ul>
-          <li><kbd>Up / Down Arrow</kbd> — Move between markers</li>
-          <li><kbd>Enter</kbd> or <kbd>Space</kbd> — Select marker and jump to its time</li>
-          <li><kbd>Delete</kbd> or <kbd>Backspace</kbd> — Delete the focused marker</li>
-          <li><kbd>Home</kbd> / <kbd>End</kbd> — Jump to first / last marker</li>
-          <li><kbd>I</kbd> / <kbd>O</kbd> — Set In / Out point from the focused marker</li>
-        </ul>
-      </details>
-
       <!-- Marker controls -->
       <div class="field-group">
         <label for="marker-name-input">Marker label (optional):</label>
@@ -201,7 +205,7 @@
           aria-describedby="marker-hint"
         />
         <p id="marker-hint" class="hint">Press M or the Drop Marker button to save a marker at the current time with this label.</p>
-        <button id="btn-drop-marker">Drop Marker (M)</button>
+        <button id="btn-drop-marker">Drop Marker</button>
       </div>
 
       <!-- Marker list -->
@@ -236,7 +240,7 @@
         </div>
         <div id="clip-duration-display" role="status" aria-live="polite" aria-atomic="true" class="status-message"></div>
         <div class="clip-actions" role="group" aria-label="Clip range operations">
-          <button id="btn-confirm-clip" hidden>Confirm Clip (keep this range)</button>
+          <button id="btn-confirm-clip" hidden>Confirm Clip</button>
           <button id="btn-delete-segment" class="secondary" hidden>Delete This Segment</button>
           <button id="btn-store-segment" class="secondary" hidden>Store Segment for Later</button>
         </div>
@@ -248,6 +252,7 @@
         <ul id="stored-segments-list" role="list" aria-labelledby="stored-segments-heading"></ul>
       </div>
 
+      </div><!-- /editor-controls application -->
     </section>
 
     <!-- Step 3: Process Clip -->
