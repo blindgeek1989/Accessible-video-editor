@@ -467,16 +467,26 @@
     if (!selectedMarkerId) { announce(markerStatus, 'Select a marker first, then press I.'); return; }
     const m = markers.getById(selectedMarkerId); if (!m) return;
     inPoint = m; inPointDisplay.value = `${m.label} — ${formatTime(m.time)}`;
-    announce(markerStatus, `In point set to "${m.label}" at ${formatTime(m.time)}.`);
     updateClipDuration();
+    if (inPoint && outPoint && inPoint.time < outPoint.time) {
+      const dur = outPoint.time - inPoint.time;
+      announce(markerStatus, `In point set. Range: ${formatTime(dur)}, ${inPoint.label} to ${outPoint.label}. Actions: Confirm Clip, D delete this segment, S store for later.`);
+    } else {
+      announce(markerStatus, `In point set to "${m.label}" at ${formatTime(m.time)}.`);
+    }
   }
 
   function setOutPoint() {
     if (!selectedMarkerId) { announce(markerStatus, 'Select a marker first, then press O.'); return; }
     const m = markers.getById(selectedMarkerId); if (!m) return;
     outPoint = m; outPointDisplay.value = `${m.label} — ${formatTime(m.time)}`;
-    announce(markerStatus, `Out point set to "${m.label}" at ${formatTime(m.time)}.`);
     updateClipDuration();
+    if (inPoint && outPoint && inPoint.time < outPoint.time) {
+      const dur = outPoint.time - inPoint.time;
+      announce(markerStatus, `Out point set. Range: ${formatTime(dur)}, ${inPoint.label} to ${outPoint.label}. Actions: Confirm Clip, D delete this segment, S store for later.`);
+    } else {
+      announce(markerStatus, `Out point set to "${m.label}" at ${formatTime(m.time)}.`);
+    }
   }
 
   function updateClipDuration() {
